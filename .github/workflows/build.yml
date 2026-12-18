@@ -1,0 +1,50 @@
+name: Build USBHelperLauncher
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore USBHelperLauncher.sln -NonInteractive
+
+      - name: Build solution
+        run: >
+          msbuild USBHelperLauncher.sln
+          /p:Configuration=Release
+          /p:Platform="Any CPU"
+          /m
+          /verbosity:minimal
+
+      - name: Package build output
+        shell: pwsh
+        run: |
+          $output = "USBHelperLauncher/bin/Release"
+
+          if (!(Test-Path "$output/USBHelperLauncher.exe")) {
+            throw "USBHelperLauncher.exe was not produced."
+          }
+
+          Compress-Archive `
+            -Path "$output/*" `
+            -DestinationPath "USBHelperLauncher-Windows.zip" `
+            -Force
+
+      - name: Upload compiled application
+        uses: actions/upload-artifact@v4
+        with:
+          name: USBHelperLauncher-Windows
+          path: USBHelperLauncher-Windows.zip
+          if-no-files-found: error
